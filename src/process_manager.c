@@ -7,31 +7,60 @@
 
 static ProcessInfo processes[MAX_PROCESSES];
 static int process_count = 0;
+static int process_pipes[MAX_PROCESSES][2];
 
 void initialize_process_manager(void) {
     process_count = 0;
+    for (int i = 0; i < MAX_PROCESSES; i++) {
+        process_pipes[i][0] = -1;
+        process_pipes[i][1] = -1;
+        processes[i].pipe_message[0] = '\0';
+    }
 }
 
-int create_worker(int id) {
+static int create_worker_internal(int id, const IpcManager *ipc_manager) {
 
     if (process_count >= MAX_PROCESSES)
         return -1;
+
+    int pipe_fds[2] = {-1, -1};
+    if (ipc_manager != NULL && pipe(pipe_fds) == -1) {
+        perror("pipe failed");
+        return -1;
+    }
 
     //Create Child Process
     pid_t pid = fork();
 
     if (pid < 0) {
         perror("fork failed");
+        if (pipe_fds[0] != -1) {
+            close(pipe_fds[0]);
+            close(pipe_fds[1]);
+        }
         return -1;
     }
 
     if (pid == 0) {
         char id_text[20];
+        char pipe_fd_text[20];
         snprintf(id_text, sizeof(id_text), "%d", id);
 
-        execl("./bin/worker", "worker", id_text, NULL);
+        if (ipc_manager == NULL) {
+            execl("./bin/worker", "worker", id_text, NULL);
+        } else {
+            close(pipe_fds[0]);
+            snprintf(pipe_fd_text, sizeof(pipe_fd_text), "%d", pipe_fds[1]);
+            execl("./bin/worker", "worker", id_text,
+                  ipc_manager->shared_memory_name,
+                  ipc_manager->semaphore_name, pipe_fd_text, NULL);
+        }
         perror("exec failed");
         _exit(127);
+    }
+
+    if (ipc_manager != NULL) {
+        close(pipe_fds[1]);
     }
 
     processes[process_count].id = id;
@@ -44,10 +73,24 @@ int create_worker(int id) {
     processes[process_count].waiting_time = 0;
     processes[process_count].memory_size = 0;
     processes[process_count].exit_code = -1;
+    processes[process_count].pipe_message[0] = '\0';
+    process_pipes[process_count][0] = pipe_fds[0];
+    process_pipes[process_count][1] = -1;
 
     process_count++;
 
     return pid;
+}
+
+int create_worker(int id) {
+    return create_worker_internal(id, NULL);
+}
+
+int create_worker_with_ipc(int id, const IpcManager *ipc_manager) {
+    if (ipc_manager == NULL) {
+        return -1;
+    }
+    return create_worker_internal(id, ipc_manager);
 }
 
 void wait_for_all_processes(void) {
@@ -77,6 +120,17 @@ void wait_for_all_processes(void) {
 		    processes[i].exit_code = -1;
 		}
 
+                if (process_pipes[i][0] != -1) {
+                    ssize_t bytes_read = read(process_pipes[i][0],
+                                              processes[i].pipe_message,
+                                              sizeof(processes[i].pipe_message) - 1);
+                    if (bytes_read > 0) {
+                        processes[i].pipe_message[bytes_read] = '\0';
+                    }
+                    close(process_pipes[i][0]);
+                    process_pipes[i][0] = -1;
+                }
+
                 completed++;
                 break;
             }
@@ -88,8 +142,8 @@ void display_processes(void) {
 
     printf("\n========== PROCESS TABLE ==========\n");
 
-    printf("%-5s %-10s %-12s %-10s %-10s %-10s\n",
-       "ID", "PID", "STATE", "PRIORITY", "BURST", "EXIT CODE");
+    printf("%-5s %-10s %-12s %-10s %-10s %-10s %-28s\n",
+       "ID", "PID", "STATE", "PRIORITY", "BURST", "EXIT CODE", "PIPE MESSAGE");
 
     for (int i = 0; i < process_count; i++) {
 
@@ -115,14 +169,29 @@ void display_processes(void) {
 	        state = "UNKNOWN";
 	}
 
-        printf("%-5d %-10d %-12s %-10d %-10d %-10d\n",
+        printf("%-5d %-10d %-12s %-10d %-10d %-10d %-28s\n",
 	       processes[i].id,
 	       processes[i].pid,
 	       state,
 	       processes[i].priority,
 	       processes[i].burst_time,
-	       processes[i].exit_code);
+	       processes[i].exit_code,
+               processes[i].pipe_message[0] == '\0' ? "-" : processes[i].pipe_message);
     }
 
     printf("===================================\n");
+}
+
+// for GUI
+int get_process_snapshot(ProcessInfo *snapshot, int capacity) {
+    if (snapshot == NULL || capacity <= 0) {
+        return -1;
+    }
+
+    int copied = process_count < capacity ? process_count : capacity;
+    for (int i = 0; i < copied; i++) {
+        snapshot[i] = processes[i];
+    }
+
+    return copied;
 }

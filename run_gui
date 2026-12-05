@@ -1,0 +1,8 @@
+#!/bin/bash
+# EXTRA: GUI launcher; outside the Phase 1 and Phase 2 core.
+
+cd "$(dirname "$0")" || exit 1
+
+# for GUI
+make || exit 1
+exec python3 gui/server.py

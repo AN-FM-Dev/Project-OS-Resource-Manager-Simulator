@@ -1,0 +1,6 @@
+#!/bin/bash
+
+cd "$(dirname "$0")" || exit 1
+
+make || exit 1
+./bin/os_manager

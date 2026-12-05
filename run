@@ -1,11 +1,5 @@
 #!/bin/bash
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
-mkdir -p bin
-
-gcc -Iinclude src/worker.c -o bin/worker || exit 1
-
-gcc -Iinclude src/main.c src/process_manager.c -o bin/os_manager || exit 1
-
-./bin/os_manager
+exec ./run_gui

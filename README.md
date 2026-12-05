@@ -11,7 +11,9 @@ The project is organized into four main parts:
 3. **Resource Management** --- managing and simulating system resources.
 4. **Integration & Testing** --- bringing the components together and testing the application.
 
-The current implementation focuses on **Phase 1: Process Management**.
+The current implementation covers **Phase 1: Process Management** and
+**Phase 2: IPC, Threads & Synchronization**. The simulated resource layer and
+the local GUI are clearly marked as additions outside those core phases.
 
 ## Current Implementation: Phase 1
 
@@ -56,6 +58,43 @@ The `ProcessInfo` structure represents the Process Control Block (PCB) concept u
 The controller records each worker's information and updates its state after collecting its termination status.
 
 A worker that exits with code `0` is recorded as `TERMINATED`. A worker that exits with a non-zero code, or does not exit normally, is recorded as `FAILED`.
+
+## Simulated Resource Management Foundation
+
+The resource manager is an educational simulation. It tracks logical resource
+units for logical process IDs and does not control the Linux kernel, the real
+CPU scheduler, physical memory, device drivers, or hardware interrupts.
+
+The current simulated resource types are:
+
+- `CPU`: 4 units.
+- `MEMORY`: 1024 units.
+- `IO`: 2 units.
+
+`request_simulated_resource()` succeeds only when enough simulated units are
+available. `release_simulated_resource()` succeeds only when the logical
+process owns enough units.
+The allocation table and available units are displayed by the controller so
+the behavior can later be connected to another interface without changing the
+core rules.
+
+## Phase 2: IPC, Threads & Synchronization
+
+Phase 2 now implements the required IPC and synchronization mechanisms:
+
+- `pipe()` sends a completion message from each worker to the controller.
+- `pthread_create()` starts two concurrent threads inside each worker.
+- `pthread_mutex_t` protects the shared progress counter updated by those
+  threads.
+- POSIX shared memory carries the shared completion state.
+- A named POSIX semaphore protects updates to that shared state.
+- `pthread_join()` waits for the worker threads before the worker reports
+  completion.
+
+This is real process-to-process communication using POSIX APIs. It is still
+separate from the simulated resource manager and does not represent control of
+the Linux kernel, a physical CPU scheduler, device drivers, or hardware
+interrupts. IPC objects are unlinked during cleanup after the workers finish.
 
 ## Requirements
 
@@ -107,6 +146,26 @@ OS-Resource-Manager/
                                       information and runs the
                                       demonstration task.
 
+  `src/simulation_manager.c`          Implements the simulated resource
+                                      inventory, allocation, release, and
+                                      display operations. It is separate from
+                                      the real Linux process system calls.
+
+  `include/simulation_manager.h`       Defines simulated resource types,
+                                      simulation state, and simulation-manager
+                                      function declarations.
+
+  `src/ipc_manager.c`                  Creates, shares, synchronizes, displays,
+                                      and cleans up the POSIX IPC state.
+
+  `include/ipc_manager.h`              Defines the shared IPC state and
+                                      IPC-manager function declarations.
+
+  GUI integration accessors             Functions marked `// for GUI` expose
+                                      snapshots of process, simulation, and
+                                      IPC state. They provide data to a future
+                                      GUI without putting GUI code in the core.
+
   `Makefile`                          Builds the worker and controller
                                       executables.
 
@@ -129,13 +188,43 @@ This creates:
 - `bin/worker` --- the worker executable.
 - `bin/os_manager` --- the main OS Resource Manager executable.
 
-### 2. Run
+### 2. Run the combined GUI and core
 
 ```bash
-./bin/os_manager
+./run
 ```
 
-The controller creates three worker processes, tracks their information, waits for them to finish, and prints a process table containing each worker's ID, PID, state, and exit code.
+This is the combined launcher: it builds the C core, starts the local GUI,
+and lets the GUI start processes through the same C process manager and IPC
+core.
+
+### Local GUI
+
+The project also includes a dependency-free local web GUI. It uses the
+existing C executable through a small standard-library bridge; no package
+installation is required.
+
+```bash
+./run_gui
+```
+
+The command builds the project, starts the local GUI, and opens it in the
+default browser. The GUI lets you choose 1 to 100 logical processes, load them
+into the ready queue, run the next process, or run the whole queue. Its board
+shows the process lifecycle, execution flow, pipe/shared-memory IPC flow,
+simulated resource values, and event timeline together.
+
+To run the original terminal-only flow, use:
+
+```bash
+./run_core
+```
+
+The controller initializes the simulated resource manager and the POSIX IPC
+manager, demonstrates logical resource allocation and release, then creates
+three real worker processes. Each worker reports completion through IPC. The
+controller waits for them, prints the process table, and prints the shared IPC
+summary.
 
 The order in which workers print their completion messages may vary. This is expected because the child processes execute concurrently.
 
@@ -181,8 +270,10 @@ ID         PID        STATE           EXIT CODE
 
 ## Notes
 
-- Run `./bin/os_manager` from the repository root because the controller launches the worker using the relative path `./bin/worker`.
+- Run `./run` from the repository root for the combined GUI and core flow.
 - The `bin/` directory contains generated executables and is excluded from version control. Build the executables locally with `make`.
 - The current implementation creates three workers in `src/main.c`.
+- Logical resource IDs in the simulation are separate from real Linux PIDs.
+- Worker completion reports use POSIX shared memory and a named semaphore.
 - Process states and process information are maintained through the `ProcessInfo` structure.
 - The project demonstrates real Linux process creation and execution using POSIX system calls.

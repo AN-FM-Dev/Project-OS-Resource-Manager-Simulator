@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OS Resource Manager Simulator</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="control-panel">
+      <div>
+        <p class="eyebrow">SIMULATION CONTROL</p>
+        <h2>Run the process flow</h2>
+        <p class="muted">Load the ready queue, then move its next process to the CPU.</p>
+      </div>
+      <div class="controls">
+        <label class="count-field">Processes <input id="process-count" type="number" min="1" max="100" value="3"></label>
+        <button id="load-queue" class="secondary">Load ready queue</button>
+        <button id="run-next" class="primary">Run next process</button>
+        <button id="run-all" class="secondary">Run all queued</button>
+        <button id="reset" class="secondary">Reset view</button>
+      </div>
+    </section>
+
+    <section class="section-heading">
+      <div><p class="eyebrow">01 / PROCESS LIFECYCLE</p><h2>What happens to a process?</h2></div>
+      <p class="hint">The cards move through the same stages handled by the C core.</p>
+    </section>
+    <section id="ready-queue" class="ready-queue"><span class="queue-label">READY QUEUE</span><div id="queue-items" class="queue-items"><span class="queue-empty">Queue is empty. Load processes first.</span></div></section>
+    <section class="process-overview">
+      <div id="process-summary" class="process-summary"></div>
+      <article id="current-process" class="current-process"><span class="queue-label">CURRENT PROCESS</span><strong>None selected</strong><small>Load the ready queue to begin.</small></article>
+    </section>
+
+    <section class="section-heading">
+      <div><p class="eyebrow">02 / EXECUTION FLOW</p><h2>From GUI command to completed worker</h2></div>
+      <p class="hint">The highlighted step is the current visible event.</p>
+    </section>
+    <section id="flow" class="flow-grid">
+      <article class="flow-step" data-step="request"><span>1</span><strong>GUI request</strong><small>Start command is sent to the local bridge.</small></article>
+      <article class="flow-step" data-step="fork"><span>2</span><strong>fork()</strong><small>Linux creates a child process.</small></article>
+      <article class="flow-step" data-step="exec"><span>3</span><strong>exec()</strong><small>The child launches the worker program.</small></article>
+      <article class="flow-step" data-step="threads"><span>4</span><strong>Pthreads</strong><small>Two concurrent worker threads run inside the worker.</small></article>
+      <article class="flow-step" data-step="mutex"><span>5</span><strong>Mutex lock</strong><small>Threads protect their shared progress counter.</small></article>
+      <article class="flow-step" data-step="ipc"><span>6</span><strong>Pipe + semaphore</strong><small>Pipe carries completion data; semaphore protects shared memory.</small></article>
+      <article class="flow-step" data-step="complete"><span>7</span><strong>waitpid()</strong><small>The controller records completion and updates the GUI.</small></article>
+    </section>
+
+    <section class="two-column">
+      <div>
+        <div class="section-heading compact"><div><p class="eyebrow">03 / IPC CHANNEL</p><h2>Data moving between processes</h2></div></div>
+        <section class="ipc-track">
+          <div id="ipc-worker" class="ipc-node"><b>Worker</b><small>completion report</small></div>
+          <div id="ipc-pipe" class="ipc-link"><i></i><small>pipe data</small></div>
+          <div id="ipc-memory" class="ipc-node"><b>Shared memory</b><small>shared state</small></div>
+          <div id="ipc-lock" class="ipc-link lock"><i></i><small>semaphore lock</small></div>
+          <div id="ipc-controller" class="ipc-node"><b>Controller</b><small>reads snapshot</small></div>
+        </section>
+        <p class="note">Phase 2 now uses a real pipe, POSIX shared memory, a named semaphore, Pthreads, and a mutex. The GUI visualizes the data flow; it does not control the kernel scheduler.</p>
+      </div>
+      <div>
+        <div class="section-heading compact"><div><p class="eyebrow">04 / SIMULATED RESOURCES</p><h2>What the process can request</h2></div></div>
+        <section class="resource-list">
+          <article><span>CPU</span><strong id="cpu-value">4 / 4</strong><small>available / total</small></article>
+          <article><span>MEMORY</span><strong id="memory-value">1024 / 1024</strong><small>available / total</small></article>
+          <article><span>I/O</span><strong id="io-value">2 / 2</strong><small>available / total</small></article>
+        </section>
+        <p class="note">These are educational simulation values, not control of physical Linux resources.</p>
+      </div>
+    </section>
+
+    <section class="section-heading log-heading">
+      <div><p class="eyebrow">05 / EVENT TIMELINE</p><h2>What just happened?</h2></div>
+      <p class="hint" id="event-count">0 events</p>
+    </section>
+    <section id="event-log" class="event-log"><p class="empty">Start a process to see its events here.</p></section>
+    <p id="message" class="message">Ready. Start one process or start the queue.</p>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
