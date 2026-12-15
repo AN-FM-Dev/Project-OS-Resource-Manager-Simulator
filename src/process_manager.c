@@ -19,7 +19,6 @@ void initialize_process_manager(void) {
 }
 
 static int create_worker_internal(int id, const IpcManager *ipc_manager) {
-
     if (process_count >= MAX_PROCESSES)
         return -1;
 
@@ -180,18 +179,4 @@ void display_processes(void) {
     }
 
     printf("===================================\n");
-}
-
-// for GUI
-int get_process_snapshot(ProcessInfo *snapshot, int capacity) {
-    if (snapshot == NULL || capacity <= 0) {
-        return -1;
-    }
-
-    int copied = process_count < capacity ? process_count : capacity;
-    for (int i = 0; i < copied; i++) {
-        snapshot[i] = processes[i];
-    }
-
-    return copied;
 }

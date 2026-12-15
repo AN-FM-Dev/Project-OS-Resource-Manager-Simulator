@@ -21,13 +21,8 @@ typedef struct {
 } IpcManager;
 
 int initialize_ipc_manager(IpcManager *manager);
-int report_worker_completion(const char *shared_memory_name,
-                             const char *semaphore_name, int worker_id);
+int report_worker_completion(const char *shared_memory_name, const char *semaphore_name, int worker_id);
 void display_ipc_state(const IpcManager *manager);
-
-// for GUI
-// EXTRA: GUI data bridge; outside the Phase 1 and Phase 2 core.
-int get_ipc_snapshot(const IpcManager *manager, IpcSharedState *snapshot);
 
 void cleanup_ipc_manager(IpcManager *manager);
 

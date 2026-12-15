@@ -12,8 +12,9 @@ The project is organized into four main parts:
 4. **Integration & Testing** --- bringing the components together and testing the application.
 
 The current implementation covers **Phase 1: Process Management** and
-**Phase 2: IPC, Threads & Synchronization**. The simulated resource layer and
-the local GUI are clearly marked as additions outside those core phases.
+**Phase 2: IPC, Threads & Synchronization**. The GUI and simulated resource
+files are kept separately as reference material for possible future phases and
+are not part of the current terminal-based build.
 
 ## Current Implementation: Phase 1
 
@@ -59,24 +60,14 @@ The controller records each worker's information and updates its state after col
 
 A worker that exits with code `0` is recorded as `TERMINATED`. A worker that exits with a non-zero code, or does not exit normally, is recorded as `FAILED`.
 
-## Simulated Resource Management Foundation
+## Reference Components
 
-The resource manager is an educational simulation. It tracks logical resource
-units for logical process IDs and does not control the Linux kernel, the real
-CPU scheduler, physical memory, device drivers, or hardware interrupts.
+The `gui/` directory is retained as reference material for future work. It is
+not compiled or launched by the current Phase 1 and Phase 2 terminal flow.
 
-The current simulated resource types are:
-
-- `CPU`: 4 units.
-- `MEMORY`: 1024 units.
-- `IO`: 2 units.
-
-`request_simulated_resource()` succeeds only when enough simulated units are
-available. `release_simulated_resource()` succeeds only when the logical
-process owns enough units.
-The allocation table and available units are displayed by the controller so
-the behavior can later be connected to another interface without changing the
-core rules.
+The files under `gui/c&h/` include the earlier simulated resource manager
+implementation. These files are also retained for possible future discussion
+and are not included in the current `Makefile` or controller execution.
 
 ## Phase 2: IPC, Threads & Synchronization
 
@@ -146,25 +137,11 @@ OS-Resource-Manager/
                                       information and runs the
                                       demonstration task.
 
-  `src/simulation_manager.c`          Implements the simulated resource
-                                      inventory, allocation, release, and
-                                      display operations. It is separate from
-                                      the real Linux process system calls.
-
-  `include/simulation_manager.h`       Defines simulated resource types,
-                                      simulation state, and simulation-manager
-                                      function declarations.
-
   `src/ipc_manager.c`                  Creates, shares, synchronizes, displays,
                                       and cleans up the POSIX IPC state.
 
   `include/ipc_manager.h`              Defines the shared IPC state and
                                       IPC-manager function declarations.
-
-  GUI integration accessors             Functions marked `// for GUI` expose
-                                      snapshots of process, simulation, and
-                                      IPC state. They provide data to a future
-                                      GUI without putting GUI code in the core.
 
   `Makefile`                          Builds the worker and controller
                                       executables.
@@ -188,42 +165,15 @@ This creates:
 - `bin/worker` --- the worker executable.
 - `bin/os_manager` --- the main OS Resource Manager executable.
 
-### 2. Run the combined GUI and core
+### 2. Run the Terminal Program
 
 ```bash
 ./run
 ```
 
-This is the combined launcher: it builds the C core, starts the local GUI,
-and lets the GUI start processes through the same C process manager and IPC
-core.
-
-### Local GUI
-
-The project also includes a dependency-free local web GUI. It uses the
-existing C executable through a small standard-library bridge; no package
-installation is required.
-
-```bash
-./run_gui
-```
-
-The command builds the project, starts the local GUI, and opens it in the
-default browser. The GUI lets you choose 1 to 100 logical processes, load them
-into the ready queue, run the next process, or run the whole queue. Its board
-shows the process lifecycle, execution flow, pipe/shared-memory IPC flow,
-simulated resource values, and event timeline together.
-
-To run the original terminal-only flow, use:
-
-```bash
-./run_core
-```
-
-The controller initializes the simulated resource manager and the POSIX IPC
-manager, demonstrates logical resource allocation and release, then creates
-three real worker processes. Each worker reports completion through IPC. The
-controller waits for them, prints the process table, and prints the shared IPC
+The `run` script builds the C core and starts the terminal-only controller.
+The controller initializes the POSIX IPC manager, creates three real worker
+processes, waits for them, prints the process table, and prints the shared IPC
 summary.
 
 The order in which workers print their completion messages may vary. This is expected because the child processes execute concurrently.
@@ -270,10 +220,11 @@ ID         PID        STATE           EXIT CODE
 
 ## Notes
 
-- Run `./run` from the repository root for the combined GUI and core flow.
+- Run `./run` from the repository root for the terminal-only core flow.
 - The `bin/` directory contains generated executables and is excluded from version control. Build the executables locally with `make`.
 - The current implementation creates three workers in `src/main.c`.
-- Logical resource IDs in the simulation are separate from real Linux PIDs.
 - Worker completion reports use POSIX shared memory and a named semaphore.
+- The `gui/` directory and its simulation files are retained as reference
+  material and are not part of the current build.
 - Process states and process information are maintained through the `ProcessInfo` structure.
 - The project demonstrates real Linux process creation and execution using POSIX system calls.

@@ -28,8 +28,4 @@ int request_simulated_resource(SimulationManager *manager, int process_id, Simul
 int release_simulated_resource(SimulationManager *manager, int process_id, SimulatedResourceType resource, int units);
 void display_simulation_state(const SimulationManager *manager);
 
-// for GUI
-// EXTRA: GUI data bridge; outside the Phase 1 and Phase 2 core.
-int get_simulation_snapshot(const SimulationManager *manager, SimulationManager *snapshot);
-
 #endif

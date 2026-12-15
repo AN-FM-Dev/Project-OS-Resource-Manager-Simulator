@@ -20,8 +20,7 @@ static void *run_thread_task(void *argument) {
 
     pthread_mutex_lock(task->progress_mutex);
     (*task->completed_steps)++;
-    printf("[Worker %d] Thread %d updated shared progress: %d/2\n",
-           task->worker_id, task->task_id, *task->completed_steps);
+    printf("[Worker %d] Thread %d updated shared progress: %d/2\n", task->worker_id, task->task_id, *task->completed_steps);
     pthread_mutex_unlock(task->progress_mutex);
 
     return NULL;
@@ -34,8 +33,7 @@ int main(int argc, char *argv[]) {
 
     int id = atoi(argv[1]);
 
-    printf("[Worker %d] Started | PID: %d | Parent PID: %d\n",
-           id, getpid(), getppid());
+    printf("[Worker %d] Started | PID: %d | Parent PID: %d\n", id, getpid(), getppid());
 
     pthread_t threads[2];
     ThreadTask tasks[2];

@@ -94,15 +94,3 @@ void display_simulation_state(const SimulationManager *manager) {
     }
     printf("========================================\n");
 }
-
-// for GUI
-// EXTRA: GUI data bridge; outside the Phase 1 and Phase 2 core.
-int get_simulation_snapshot(const SimulationManager *manager,
-                            SimulationManager *snapshot) {
-    if (manager == NULL || snapshot == NULL) {
-        return -1;
-    }
-
-    *snapshot = *manager;
-    return 0;
-}

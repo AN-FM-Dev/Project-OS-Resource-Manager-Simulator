@@ -46,8 +46,4 @@ void wait_for_all_processes(void);
 //Display process information
 void display_processes(void);
 
-// for GUI
-// EXTRA: GUI data bridge; outside the Phase 1 and Phase 2 core.
-int get_process_snapshot(ProcessInfo *snapshot, int capacity);
-
 #endif

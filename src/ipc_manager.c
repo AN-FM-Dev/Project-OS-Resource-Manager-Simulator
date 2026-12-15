@@ -113,21 +113,6 @@ void display_ipc_state(const IpcManager *manager) {
     sem_post(manager->mutex);
 }
 
-// for GUI
-// EXTRA: GUI data bridge; outside the Phase 1 and Phase 2 core.
-int get_ipc_snapshot(const IpcManager *manager, IpcSharedState *snapshot) {
-    if (manager == NULL || manager->shared_state == NULL ||
-        manager->mutex == SEM_FAILED || snapshot == NULL) {
-        return -1;
-    }
-
-    while (sem_wait(manager->mutex) == -1 && errno == EINTR) {
-    }
-    *snapshot = *manager->shared_state;
-    sem_post(manager->mutex);
-
-    return 0;
-}
 
 void cleanup_ipc_manager(IpcManager *manager) {
     if (manager == NULL) {
