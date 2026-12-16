@@ -4,10 +4,9 @@
 #include <sys/types.h>
 #include "ipc_manager.h"
 
-// Maximum number of worker processes tracked by the controller.
 #define MAX_PROCESSES 10
 
-//5 States
+// Enum to represent the state of a process
 typedef enum {
     NEW,
     RUNNING,
@@ -16,34 +15,28 @@ typedef enum {
     TERMINATED
 } ProcessState;
 
-//Create New DataType (ProcessInfo)
+// Structure to hold information about each process
 typedef struct {
     int id;
     pid_t pid;
     ProcessState state;
-    unsigned long program_counter;
-    int priority;
-    int burst_time;
-    int remaining_time;
-    int waiting_time;
-    int memory_size;
     int exit_code;
     char pipe_message[IPC_MESSAGE_LENGTH];
 } ProcessInfo;
 
-//Setting up the Process Manager before we start using it
+// Global variables to manage processes and their pipes
 void initialize_process_manager(void);
 
-//Creating a new Worker Process
+// Create a worker process without IPC support
 int create_worker(int id);
 
-//Creating a Worker Process with real POSIX IPC endpoints
+// Create a worker process with IPC support
 int create_worker_with_ipc(int id, const IpcManager *ipc_manager);
 
-//Waiting for Child Processes to Finish
+// Wait for all child processes to finish and update their states
 void wait_for_all_processes(void);
 
-//Display process information
+// Display the current state of all processes
 void display_processes(void);
 
 #endif
