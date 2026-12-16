@@ -4,6 +4,7 @@
 
 /* Function: Start the main terminal program */
 int main(void) {
+    // Initialize the IPC manager
     IpcManager ipc_manager;
 
     printf("OS Resource Manager\n");
@@ -11,6 +12,7 @@ int main(void) {
 
     initialize_process_manager();
 
+    // check if IPC manager initializes successfully
     if (initialize_ipc_manager(&ipc_manager) != 0) {
         fprintf(stderr, "Failed to initialize IPC manager\n");
         return 1;
@@ -21,6 +23,7 @@ int main(void) {
     int num_processes = 5;
 
     for (int i = 1; i <= num_processes; i++) {
+        // check if worker process is created successfully
         if (create_worker_with_ipc(i, &ipc_manager) == -1) {
             printf("Failed to create Worker %d\n", i);
         }

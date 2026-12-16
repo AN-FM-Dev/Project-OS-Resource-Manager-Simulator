@@ -4,8 +4,8 @@
 #include <sys/types.h>
 #include "ipc_manager.h"
 
-// EXTRA: Capacity extended for GUI-selected logical process counts.
-#define MAX_PROCESSES 100
+// Maximum number of worker processes tracked by the controller.
+#define MAX_PROCESSES 10
 
 //5 States
 typedef enum {

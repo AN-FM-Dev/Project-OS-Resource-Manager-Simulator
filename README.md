@@ -58,7 +58,7 @@ The `ProcessInfo` structure represents the Process Control Block (PCB) concept u
 
 The controller records each worker's information and updates its state after collecting its termination status.
 
-A worker that exits with code `0` is recorded as `TERMINATED`. A worker that exits with a non-zero code, or does not exit normally, is recorded as `FAILED`.
+A worker that exits with code `0` is recorded as `TERMINATED`, and its exit code is stored in the process table.
 
 ## Reference Components
 
@@ -73,19 +73,84 @@ and are not included in the current `Makefile` or controller execution.
 
 Phase 2 now implements the required IPC and synchronization mechanisms:
 
-- `pipe()` sends a completion message from each worker to the controller.
+- `pipe()` sends completion messages from workers to the controller.
 - `pthread_create()` starts two concurrent threads inside each worker.
 - `pthread_mutex_t` protects the shared progress counter updated by those
   threads.
-- POSIX shared memory carries the shared completion state.
-- A named POSIX semaphore protects updates to that shared state.
+- POSIX shared memory carries the completion state and shared resource table.
+- Workers request and release CPU resources through the shared IPC state.
+- A named POSIX semaphore protects resource requests, allocations, and releases.
 - `pthread_join()` waits for the worker threads before the worker reports
   completion.
 
-This is real process-to-process communication using POSIX APIs. It is still
-separate from the simulated resource manager and does not represent control of
-the Linux kernel, a physical CPU scheduler, device drivers, or hardware
+This is real process-to-process communication using POSIX APIs. The resource
+table is an educational user-space table and does not represent control of the
+Linux kernel scheduler, physical memory, device drivers, or hardware
 interrupts. IPC objects are unlinked during cleanup after the workers finish.
+
+### Semaphore Header
+
+The `ipc_manager.h` file includes `<semaphore.h>` because the IPC manager uses
+the POSIX semaphore type and functions:
+
+- `sem_t` to represent a semaphore.
+- `sem_open()` to create or open the named semaphore.
+- `sem_wait()` to acquire the semaphore before accessing shared data.
+- `sem_post()` to release the semaphore after the operation.
+- `sem_close()` and `sem_unlink()` to clean up the semaphore.
+
+The semaphore protects the shared resource table so that two worker threads or
+processes cannot update resource availability and allocation data at the same
+time.
+
+### Main Controller Flow
+
+```text
+main()
+ |
+ |-- initialize_process_manager()
+ |-- initialize_ipc_manager()
+ |
+ |-- create_worker_with_ipc()
+ |       |
+ |       |-- pipe()
+ |       |-- fork()
+ |              |
+ |              |-- Parent:
+ |              |     |-- stores PID
+ |              |     |-- closes pipe write end
+ |              |
+ |              |-- Child:
+ |                    |-- closes pipe read end
+ |                    |-- execl("./bin/worker")
+ |
+ |-- waitpid()
+ |-- read(pipe)
+ |-- display_processes()
+ |-- display_ipc_state()
+ |-- cleanup_ipc_manager()
+```
+
+### Worker and Resource Manager Flow
+
+```text
+worker
+ |
+ |-- create Thread 1
+ |-- create Thread 2
+ |-- request CPU resource through shared memory
+ |-- protect resource table using named semaphore
+ |-- protect thread progress using pthread_mutex_t
+ |-- pthread_join()
+ |-- release CPU resource
+ |-- write completion message through pipe
+ |-- update shared completion state
+ |-- return 0
+```
+
+Each worker thread requests one CPU unit. A request can be granted or denied
+depending on the currently available units. A granted unit is released after
+the thread completes its work.
 
 ## Requirements
 
@@ -102,8 +167,10 @@ The project uses standard C and POSIX/Linux process APIs. No additional third-pa
 ```text
 OS-Resource-Manager/
 ├── include/
+│   ├── ipc_manager.h
 │   └── process_manager.h
 ├── src/
+│   ├── ipc_manager.c
 │   ├── main.c
 │   ├── process_manager.c
 │   └── worker.c
@@ -118,10 +185,10 @@ OS-Resource-Manager/
   File                                Responsibility
   ----------------------------------- -----------------------------------
   `src/main.c`                        Entry point and controller flow.
-                                      Initializes the process manager,
-                                      creates workers, waits for
-                                      completion, and displays the
-                                      process table.
+                                      Initializes the process and IPC
+                                      managers, creates workers, waits for
+                                      completion, and displays process,
+                                      IPC, and resource information.
 
   `src/process_manager.c`             Implements worker creation, process
                                       tracking, waiting, state management,
@@ -133,15 +200,16 @@ OS-Resource-Manager/
                                       function declarations.
 
   `src/worker.c`                      Worker executable launched by child
-                                      processes. Displays process
-                                      information and runs the
-                                      demonstration task.
+                                      processes. Creates two threads,
+                                      requests and releases resources, and
+                                      reports completion through IPC.
 
   `src/ipc_manager.c`                  Creates, shares, synchronizes, displays,
                                       and cleans up the POSIX IPC state.
 
   `include/ipc_manager.h`              Defines the shared IPC state and
-                                      IPC-manager function declarations.
+                                      IPC-manager and resource request
+                                      function declarations.
 
   `Makefile`                          Builds the worker and controller
                                       executables.
@@ -174,7 +242,7 @@ This creates:
 The `run` script builds the C core and starts the terminal-only controller.
 The controller initializes the POSIX IPC manager, creates three real worker
 processes, waits for them, prints the process table, and prints the shared IPC
-summary.
+and resource summaries.
 
 The order in which workers print their completion messages may vary. This is expected because the child processes execute concurrently.
 
@@ -194,28 +262,68 @@ make
 
 ## Example Output
 
-The process IDs and the order of worker messages will differ between runs. A typical run looks like this:
+The process IDs and the order of worker and thread messages will differ between
+runs because the processes and threads execute concurrently. A typical run
+looks like this:
 
 ```text
 OS Resource Manager
-Phase 1: Process Management
+Phase 1 + Phase 2: Process Management, IPC & Synchronization
 
 Creating Worker Processes...
 
-[Worker 1] Started | PID: 3014 | Parent PID: 3013
-[Worker 2] Started | PID: 3015 | Parent PID: 3013
-[Worker 3] Started | PID: 3016 | Parent PID: 3013
+[Worker 3] Started | PID: 50928 | Parent PID: 50901
+[Worker 2] Started | PID: 50927 | Parent PID: 50901
+[Worker 1] Started | PID: 50926 | Parent PID: 50901
 
+[Worker 1] Thread 2 started
+[Worker 3] Thread 1 started
+[Worker 2] Thread 1 started
+[Worker 1] Thread 1 started
+[Worker 3] Thread 2 started
+[Worker 1] Thread 2 resource request: GRANTED
+[Worker 3] Thread 1 resource request: GRANTED
+[Worker 3] Thread 2 resource request: GRANTED
+[Worker 1] Thread 1 resource request: GRANTED
+[Worker 2] Thread 2 resource request: DENIED
+[Worker 2] Thread 1 resource request: DENIED
+
+[Worker 1] Thread 1 updated shared progress: 1/2
+[Worker 2] Thread 1 updated shared progress: 1/2
+[Worker 1] Thread 1 released CPU resource
+[Worker 1] Thread 2 updated shared progress: 2/2
+[Worker 3] Thread 2 updated shared progress: 1/2
+[Worker 3] Thread 1 updated shared progress: 2/2
+[Worker 2] Thread 2 updated shared progress: 2/2
+[Worker 3] Thread 2 released CPU resource
+[Worker 1] Thread 2 released CPU resource
 [Worker 2] Task completed
+[Worker 3] Thread 1 released CPU resource
 [Worker 1] Task completed
 [Worker 3] Task completed
 
 ========== PROCESS TABLE ==========
-ID         PID        STATE           EXIT CODE
-1          3014       TERMINATED      0
-2          3015       TERMINATED      0
-3          3016       TERMINATED      0
+ID    PID        STATE        PRIORITY   BURST      EXIT CODE  PIPE MESSAGE
+1     50926      TERMINATED   0          0          0          worker completion sent through pipe
+2     50927      TERMINATED   0          0          0          worker completion sent through pipe
+3     50928      TERMINATED   0          0          0          worker completion sent through pipe
 ===================================
+
+========== IPC STATE ==========
+Completed tasks: 3
+Last worker:     3
+Last message:    Worker 3 reported completion
+Resource requests: 6
+Successful requests: 4
+
+RESOURCE   TOTAL   AVAILABLE
+CPU        4       4
+MEMORY     1024    1024
+IO         2       2
+
+WORKER ALLOCATION
+WORKER     CPU     MEMORY  IO
+================================
 ```
 
 ## Notes
@@ -223,7 +331,10 @@ ID         PID        STATE           EXIT CODE
 - Run `./run` from the repository root for the terminal-only core flow.
 - The `bin/` directory contains generated executables and is excluded from version control. Build the executables locally with `make`.
 - The current implementation creates three workers in `src/main.c`.
-- Worker completion reports use POSIX shared memory and a named semaphore.
+- Worker completion reports and resource requests use POSIX shared memory and
+  a named semaphore.
+- The shared resource table tracks CPU, MEMORY, and IO units and protects
+  allocation and release operations.
 - The `gui/` directory and its simulation files are retained as reference
   material and are not part of the current build.
 - Process states and process information are maintained through the `ProcessInfo` structure.
